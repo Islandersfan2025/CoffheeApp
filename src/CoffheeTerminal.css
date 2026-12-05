@@ -1,0 +1,806 @@
+
+/*
+ * Coffhee Finance: layout-only trading terminal upgrade.
+ * Original colors, logo, labels and backend JSX are retained in App.js.
+ * Load AFTER the existing App.css.
+ * #a3e635 = original Coffhee lime;
+ * #ef4444 = original negative red.
+ */
+
+:root {
+  --cof-bg: #040404;
+  --cof-panel: #090909;
+  --cof-raised: #111111;
+  --cof-rule: #242424;
+  --cof-lime: #a3e635;
+  --cof-red: #ef4444;
+  --cof-text: #ececec;
+  --cof-muted: #888888;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+.app-shell {
+  background: var(--cof-bg);
+  color: var(--cof-text);
+}
+
+.app-shell .topbar {
+  min-height: 62px;
+  padding: 9px 20px !important;
+  background: #090909 !important;
+  border-bottom: 1px solid #262626 !important;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell .brand h1 {
+  color: var(--cof-lime);
+  font-size: 21px;
+  letter-spacing: .035em;
+  margin: 0;
+}
+
+.app-shell .brand p {
+  color: #777;
+  font-size: 10px;
+  margin: 2px 0 0;
+}
+
+.app-shell .nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-shell .nav-tab {
+  font-size: 12px;
+  border-radius: 0;
+  background: transparent;
+  color: #999;
+  padding: 10px 8px;
+}
+
+.app-shell .nav-tab.active {
+  color: var(--cof-lime);
+  border-bottom: 2px solid var(--cof-lime);
+}
+
+.app-shell .connect-btn {
+  background: var(--cof-lime);
+  color: #050505;
+  font-weight: 700;
+  border-radius: 4px;
+}
+
+.app-shell .main-content.cof-terminal-main {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.app-shell .hero-panel.cof-trade-page {
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.cof-trade-page .hero-copy.compact-hero {
+  display: flex !important;
+  align-items: center !important;
+  gap: 13px !important;
+  flex-wrap: wrap;
+  padding: 9px 20px !important;
+  margin: 0 !important;
+  background: #070707;
+  border-bottom: 1px solid #1b1b1b;
+}
+
+.cof-trade-page .hero-copy.compact-hero h2 {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  margin: 0 !important;
+  line-height: 1.2;
+  color: #ececec;
+}
+
+.cof-trade-page .hero-copy.compact-hero p {
+  font-size: 11px !important;
+  margin: 0 !important;
+  line-height: 1.45;
+  color: #888;
+}
+
+.cof-trade-page .hero-copy.compact-hero .status-pill {
+  font-size: 10px;
+  color: var(--cof-lime);
+  margin: 0;
+}
+
+/* Compact market status and strategy header */
+
+.cof-terminal {
+  width: 100%;
+  min-width: 0;
+  border: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  font-size: 12px;
+}
+
+.cof-terminal > .cof-market-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap;
+  gap: 15px;
+  min-height: 65px;
+  padding: 10px 20px !important;
+  background: #0b0b0b !important;
+  border-bottom: 1px solid var(--cof-rule) !important;
+}
+
+.cof-market-current {
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 22px;
+  border-right: 1px solid #262626;
+}
+
+.cof-market-current strong {
+  font-size: 17px;
+  color: #f0f0f0;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+
+.cof-market-current span {
+  font-size: 10px;
+  color: #888;
+}
+
+/* Desktop: chart / AMM / private pool */
+
+.cof-terminal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 245px 315px;
+  grid-template-rows: 640px auto;
+  gap: 0;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.cof-chart-panel {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #080808;
+  border-bottom: 1px solid var(--cof-rule);
+  border-right: 1px solid var(--cof-rule);
+}
+
+.cof-amm-panel {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #090909;
+  border-bottom: 1px solid var(--cof-rule);
+  border-right: 1px solid var(--cof-rule);
+  overflow: hidden;
+}
+
+.cof-order-panel {
+  grid-column: 3;
+  grid-row: 1;
+  height: 640px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--cof-rule);
+  border-right: 0 !important;
+  scrollbar-color: #363636 #080808;
+  scrollbar-width: thin;
+}
+
+.cof-positions-panel {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  border-top: 0;
+}
+
+/* Existing encrypted position cards */
+
+.cof-positions-panel > div:nth-child(2) {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px !important;
+}
+
+.cof-positions-panel > div:nth-child(2) > div {
+  min-width: 0;
+}
+
+.cof-positions-panel > div:first-child {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cof-positions-panel
+  > div:nth-child(2)
+  > div
+  > div:first-child {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cof-positions-panel
+  > div:nth-child(2)
+  > div
+  > div:nth-child(2) {
+  gap: 7px !important;
+  padding: 10px 8px !important;
+}
+
+.cof-positions-panel
+  > div:nth-child(2)
+  > div
+  > div:last-child {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* TradingView-style candlestick chart */
+
+.coffhee-tv {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #080808;
+  font-size: 11px;
+}
+
+.coffhee-tv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 43px;
+  padding: 7px 11px;
+  border-bottom: 1px solid #222;
+}
+
+.coffhee-tv-symbol {
+  font-size: 12px;
+  font-weight: 700;
+  color: #eee;
+  padding-right: 8px;
+}
+
+.coffhee-tv-periods {
+  display: flex;
+  gap: 2px;
+}
+
+.coffhee-tv-periods button,
+.coffhee-tv-toggle {
+  cursor: pointer;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #929292;
+  font: inherit;
+}
+
+.coffhee-tv-periods button:hover,
+.coffhee-tv-toggle:hover {
+  background: #1a1a1a;
+  color: #fff;
+}
+
+.coffhee-tv-periods button.selected,
+.coffhee-tv-toggle.selected {
+  color: var(--cof-lime);
+  background: #1d250f;
+}
+
+.coffhee-tv-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: #303030;
+}
+
+.coffhee-tv-type {
+  color: #b0b0b0;
+}
+
+.coffhee-tv-demo {
+  margin-left: auto;
+  color: #a2a2a2;
+  font-size: 9px;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+
+.coffhee-tv-ohlc {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 8px 11px 8px 43px;
+  color: #929292;
+  flex-wrap: wrap;
+  font-size: 10px;
+  min-height: 30px;
+}
+
+.coffhee-tv-ohlc strong,
+.coffhee-tv-ohlc b {
+  color: #ddd;
+}
+
+.coffhee-tv-ohlc .positive {
+  color: var(--cof-lime);
+}
+
+.coffhee-tv-ohlc .negative {
+  color: var(--cof-red);
+}
+
+.coffhee-tv-provider {
+  margin-left: auto;
+  color: #696969;
+}
+
+.coffhee-tv-chart-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.coffhee-tv-drawing-rail {
+  width: 34px;
+  flex: 0 0 34px;
+  border-right: 1px solid #252525;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  padding: 19px 0;
+  color: #818181;
+  font-size: 15px;
+  user-select: none;
+}
+
+.coffhee-tv-canvas {
+  position: relative;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.coffhee-tv-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid #242424;
+  color: #777;
+  font-size: 10px;
+}
+
+/* Middle: AMM metrics, not order-book depth */
+
+.cof-amm {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  color: #c4c4c4;
+  background: #090909;
+  scrollbar-color: #363636 #080808;
+  scrollbar-width: thin;
+}
+
+.cof-amm-header {
+  min-height: 48px;
+  padding: 11px 12px;
+  border-bottom: 1px solid #222;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cof-amm-header strong {
+  display: block;
+  font-size: 12px;
+  color: #eee;
+}
+
+.cof-amm-header small {
+  display: block;
+  color: #777;
+  font-size: 10px;
+  margin-top: 3px;
+}
+
+.cof-amm-protocol {
+  background: #1a2410;
+  color: var(--cof-lime);
+  border: 1px solid #364b24;
+  padding: 5px 7px;
+  border-radius: 3px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.cof-amm-ident {
+  padding: 16px 12px 13px;
+  border-bottom: 1px solid #222;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cof-amm-eyebrow {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-size: 9px;
+  color: #818181;
+}
+
+.cof-amm-ident strong {
+  font-size: 15px;
+  color: #f2f2f2;
+}
+
+.cof-amm-ident small {
+  font-size: 10px;
+  color: #aaa;
+}
+
+.cof-amm-tabbar {
+  display: flex;
+  padding: 0 12px;
+  border-bottom: 1px solid #222;
+  gap: 13px;
+}
+
+.cof-amm-tabbar button {
+  background: transparent;
+  border: 0;
+  color: #929292;
+  padding: 12px 1px 10px;
+  font-size: 10px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.cof-amm-tabbar button.selected {
+  color: var(--cof-lime);
+  border-bottom-color: var(--cof-lime);
+}
+
+.cof-amm-visual {
+  padding: 12px 12px 13px;
+  border-bottom: 1px solid #222;
+  min-height: 206px;
+}
+
+.cof-amm-chart-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+}
+
+.cof-amm-chart-title span {
+  color: #d5d5d5;
+  font-weight: 600;
+  font-size: 10px;
+}
+
+.cof-amm-chart-title small {
+  color: #888;
+  font-size: 9px;
+}
+
+.cof-amm-visual svg {
+  width: 100%;
+  max-height: 172px;
+  display: block;
+  margin: 8px 0 0;
+}
+
+.cof-amm-caption {
+  text-align: center;
+  font-size: 9px;
+  color: #888;
+  line-height: 1.4;
+}
+
+.cof-amm-allocation {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  justify-content: center;
+}
+
+.cof-amm-alloc-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #888;
+  font-size: 10px;
+}
+
+.cof-amm-alloc-labels strong {
+  color: #e7e7e7;
+  font-variant-numeric: tabular-nums;
+}
+
+.cof-amm-progress {
+  height: 10px;
+  background: #202020;
+  border: 1px solid #303030;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.cof-amm-progress span {
+  display: block;
+  height: 100%;
+  background: var(--cof-lime);
+}
+
+.cof-amm-allocation p {
+  color: #858585;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.cof-amm-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 8px 12px;
+  border-bottom: 1px solid #222;
+}
+
+.cof-amm-stats > div {
+  padding: 9px 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cof-amm-stats > div:nth-child(2) {
+  padding-left: 9px;
+  border-left: 1px solid #242424;
+}
+
+.cof-amm-stats > .cof-amm-stats-wide {
+  grid-column: 1 / -1;
+  border-top: 1px solid #242424;
+  padding-bottom: 4px;
+}
+
+.cof-amm-stats span {
+  color: #888;
+  font-size: 9px;
+}
+
+.cof-amm-stats strong {
+  color: #ddd;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cof-amm-stats .cof-amm-negative {
+  color: var(--cof-red);
+}
+
+.cof-amm-stats .cof-amm-positive {
+  color: var(--cof-lime);
+}
+
+.cof-amm-route {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px 12px;
+  border-bottom: 1px solid #222;
+}
+
+.cof-amm-flow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 6px;
+  border: 1px solid #272727;
+  border-radius: 3px;
+  background: #111;
+  gap: 4px;
+  font-size: 9px;
+  color: #ddd;
+}
+
+.cof-amm-flow b {
+  color: var(--cof-lime);
+  font-size: 16px;
+}
+
+.cof-amm-route-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 10px;
+  color: #828282;
+}
+
+.cof-amm-route-row strong {
+  font-size: 10px;
+  color: #d4d4d4;
+  font-weight: 500;
+}
+
+.cof-amm-privacy {
+  color: #898989;
+  line-height: 1.6;
+  padding: 9px 12px 14px;
+  margin: auto 0 0;
+  font-size: 9px;
+}
+
+/* Tablet and smaller desktops */
+
+@media (max-width: 1350px) {
+  .cof-terminal-grid {
+    grid-template-columns: minmax(0, 1fr) 250px;
+    grid-template-rows: 610px auto auto;
+  }
+
+  .cof-order-panel {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: auto;
+    overflow: visible;
+    border-top: 1px solid #222;
+  }
+
+  .cof-positions-panel {
+    grid-row: 3;
+  }
+
+  .cof-positions-panel > div:nth-child(2) {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile/tablet: stacked panels */
+
+@media (max-width: 830px) {
+  .app-shell .topbar {
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 10px !important;
+  }
+
+  .app-shell .nav-tabs {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .cof-terminal-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows:
+      490px auto auto auto;
+  }
+
+  .cof-chart-panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cof-amm-panel {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .cof-amm {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .cof-order-panel {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .cof-positions-panel {
+    grid-row: 4;
+    padding: 13px !important;
+  }
+
+  .cof-positions-panel > div:nth-child(2) {
+    grid-template-columns: 1fr;
+  }
+
+  .cof-trade-page .hero-copy.compact-hero {
+    padding: 10px !important;
+  }
+
+  .cof-terminal > .cof-market-header {
+    padding: 12px !important;
+  }
+}
+
+/* Small phones */
+
+@media (max-width: 520px) {
+  .coffhee-tv-toolbar {
+    gap: 4px;
+  }
+
+  .coffhee-tv-ohlc {
+    padding-left: 9px;
+    gap: 6px;
+  }
+
+  .coffhee-tv-provider,
+  .coffhee-tv-type {
+    display: none;
+  }
+
+  .coffhee-tv-drawing-rail {
+    width: 25px;
+    flex-basis: 25px;
+  }
+
+  .coffhee-tv-bottom {
+    font-size: 9px;
+  }
+
+  .cof-terminal-grid {
+    grid-template-rows:
+      420px auto auto auto;
+  }
+
+  .cof-market-current {
+    border: 0;
+  }
+}
