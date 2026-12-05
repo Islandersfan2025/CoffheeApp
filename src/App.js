@@ -1,5 +1,9 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 import "./App.css";
+
+import CoffheeTradingChart from "./CoffheeTradingChart";
+import CoffheeAMMPool from "./CoffheeAMMPool";
 
 import {
   fetchSwapState,
@@ -7,15 +11,19 @@ import {
   getReadProvider,
 } from "./lib/swap";
 
+/* =====================================================
+   CONFIGURATION
+===================================================== */
+
 const API_BASE =
-  process.env.REACT_APP_API_URL ||
-  "http://localhost:3001";
+  process.env.REACT_APP_API_URL || "http://localhost:3001";
 
 const NETWORKS = {
   arbitrumSepolia: {
     key: "arbitrumSepolia",
     name: "Arbitrum Sepolia",
     shortName: "Arb Sepolia",
+    privacyProvider: "Fhenix CoFHE",
     chainId: 421614,
     chainIdHex: "0x66eee",
     rpcUrl:
@@ -35,6 +43,7 @@ const NETWORKS = {
     key: "ethereumSepolia",
     name: "Ethereum Sepolia",
     shortName: "ETH Sepolia",
+    privacyProvider: "Fhenix CoFHE",
     chainId: 11155111,
     chainIdHex: "0xaa36a7",
     rpcUrl:
@@ -51,9 +60,12 @@ const NETWORKS = {
   },
 };
 
-const tabs = ["Trade", "Markets", "eAssets"];
+const TABS = ["Trade", "Markets", "eAssets"];
 
-// Structured position states matching the multi-asset Plan schema.
+/* =====================================================
+   DEMO POOLS / ENCRYPTED POSITIONS
+===================================================== */
+
 const initialPositions = [
   {
     assetIndex: 0,
@@ -101,6 +113,10 @@ const mockPools = initialPositions.map((position) => ({
   ...position,
 }));
 
+/* =====================================================
+   CONFIDENTIAL MARKETS (DEMO DATA)
+===================================================== */
+
 const structuredPools = [
   {
     id: "DDM-001",
@@ -113,7 +129,7 @@ const structuredPools = [
     collateral: "eUSD",
     risk: "Medium",
     description:
-      "A private pool for tokenized perp positions with eUSD collateral reserves.",
+      "A private pool for tokenized perpetual-position exposure with eUSD collateral.",
   },
   {
     id: "DCP-001",
@@ -126,7 +142,7 @@ const structuredPools = [
     collateral: "eUSD",
     risk: "Low-Medium",
     description:
-      "A private credit pool for debt exposure, reserves, and yield.",
+      "A confidential credit pool for debt exposure, reserves, and yield.",
   },
   {
     id: "DDM-002",
@@ -139,112 +155,124 @@ const structuredPools = [
     collateral: "eUSD",
     risk: "High",
     description:
-      "Strategy pool for tokenized perp positions and derivatives.",
+      "A private strategy pool for tokenized perpetual positions and derivatives.",
   },
 ];
 
-function getEAssetRoutes(network) {
-  const destination = network.name;
+/* =====================================================
+   ENCRYPTED ASSET ROUTES
+===================================================== */
 
-  return [
-    {
-      symbol: "eUSD",
-      name: "Encrypted USD",
-      sourceChain:
-        network.key === "arbitrumSepolia"
-          ? "Arbitrum Sepolia"
-          : "Ethereum Sepolia",
-      destinationChain: destination,
-      route: `${network.key}-stablecoin-to-eUSD`,
-      acceptedCollateral: ["USD.e", "USDC", "USDT"],
-      defaultCollateral: "USDC",
-      backendEndpoint: "/api/mint-easset",
-    },
-    {
-      symbol: "eBTC",
-      name: "Encrypted Bitcoin",
-      sourceChain:
-        network.key === "arbitrumSepolia"
-          ? "Ethereum Sepolia"
-          : "Ethereum Sepolia",
-      destinationChain: destination,
-      route: `${network.key}-tBTC-to-eBTC`,
-      acceptedCollateral: ["tBTC"],
-      defaultCollateral: "tBTC",
-      backendEndpoint: "/api/mint-easset",
-    },
-    {
-      symbol: "eETH",
-      name: "Encrypted Ether",
-      sourceChain: "Ethereum Sepolia",
-      destinationChain: destination,
-      route: `${network.key}-WETH-to-eETH`,
-      acceptedCollateral: ["WETH"],
-      defaultCollateral: "WETH",
-      backendEndpoint: "/api/mint-easset",
-    },
-    {
-      symbol: "eLINK",
-      name: "Encrypted LINK",
-      sourceChain: "Ethereum Sepolia",
-      destinationChain: destination,
-      route: `${network.key}-LINK-to-eLINK`,
-      acceptedCollateral: ["LINK"],
-      defaultCollateral: "LINK",
-      backendEndpoint: "/api/mint-easset",
-    },
-    {
-      symbol: "eHYPE",
-      name: "Encrypted HYPE",
-      sourceChain: "Ethereum Sepolia",
-      destinationChain: destination,
-      route: `${network.key}-HYPE-to-eHYPE`,
-      acceptedCollateral: ["HYPE"],
-      defaultCollateral: "HYPE",
-      backendEndpoint: "/api/mint-easset",
-    },
-    {
-      symbol: "eTSLA",
-      name: "Encrypted Tesla bStock",
-      sourceChain: "BNB Chain Testnet",
-      destinationChain: destination,
-      route: `${network.key}-bTSLA-to-eTSLA`,
-      acceptedCollateral: ["bTSLA"],
-      defaultCollateral: "bTSLA",
-      backendEndpoint: "/api/mint-easset",
-    },
-    {
-      symbol: "eNVDA",
-      name: "Encrypted Nvidia bStock",
-      sourceChain: "BNB Chain Testnet",
-      destinationChain: destination,
-      route: `${network.key}-bNVDA-to-eNVDA`,
-      acceptedCollateral: ["bNVDA"],
-      defaultCollateral: "bNVDA",
-      backendEndpoint: "/api/mint-easset",
-    },
-    {
-      symbol: "eAAPL",
-      name: "Encrypted Apple bStock",
-      sourceChain: "BNB Chain Testnet",
-      destinationChain: destination,
-      route: `${network.key}-bAAPL-to-eAAPL`,
-      acceptedCollateral: ["bAAPL"],
-      defaultCollateral: "bAAPL",
-      backendEndpoint: "/api/mint-easset",
-    },
+function getEAssetRoutes(network) {
+  const records = [
+    [
+      "eUSD",
+      "Encrypted USD",
+      network.name,
+      "stablecoin",
+      ["USD.e", "USDC", "USDT"],
+      "USDC",
+      "Stablecoin",
+    ],
+    [
+      "eBTC",
+      "Encrypted Bitcoin",
+      "Ethereum Sepolia",
+      "tBTC",
+      ["tBTC"],
+      "tBTC",
+      "Crypto",
+    ],
+    [
+      "eETH",
+      "Encrypted Ether",
+      "Ethereum Sepolia",
+      "WETH",
+      ["WETH"],
+      "WETH",
+      "Crypto",
+    ],
+    [
+      "eLINK",
+      "Encrypted LINK",
+      "Ethereum Sepolia",
+      "LINK",
+      ["LINK"],
+      "LINK",
+      "Crypto",
+    ],
+    [
+      "eHYPE",
+      "Encrypted HYPE",
+      "Ethereum Sepolia",
+      "HYPE",
+      ["HYPE"],
+      "HYPE",
+      "Crypto",
+    ],
+    [
+      "eTSLA",
+      "Encrypted Tesla bStock",
+      "BNB Chain Testnet",
+      "bTSLA",
+      ["bTSLA"],
+      "bTSLA",
+      "Stocks",
+    ],
+    [
+      "eNVDA",
+      "Encrypted Nvidia bStock",
+      "BNB Chain Testnet",
+      "bNVDA",
+      ["bNVDA"],
+      "bNVDA",
+      "Stocks",
+    ],
+    [
+      "eAAPL",
+      "Encrypted Apple bStock",
+      "BNB Chain Testnet",
+      "bAAPL",
+      ["bAAPL"],
+      "bAAPL",
+      "Stocks",
+    ],
   ];
+
+  return records.map(
+    ([
+      symbol,
+      name,
+      sourceChain,
+      sourceSymbol,
+      acceptedCollateral,
+      defaultCollateral,
+      category,
+    ]) => ({
+      symbol,
+      name,
+      sourceChain,
+      sourceSymbol,
+      acceptedCollateral,
+      defaultCollateral,
+      category,
+      destinationChain: network.name,
+      route: `${network.key}-${sourceSymbol}-to-${symbol}`,
+      backendEndpoint: "/api/mint-easset",
+    })
+  );
 }
+
+/* =====================================================
+   ORIGINAL COFFHEE SVG LOGO
+===================================================== */
 
 function CoffheeLogoSvg({ className }) {
   return (
     <svg
       viewBox="0 0 350 450"
       className={className}
-      style={{
-        width: "32px",
-        height: "32px",
-      }}
+      style={{ width: 32, height: 32 }}
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
@@ -254,14 +282,12 @@ function CoffheeLogoSvg({ className }) {
         strokeWidth="18"
         strokeLinejoin="round"
       />
-
       <path
         d="M 40 100 L 310 100"
         stroke="#a3e635"
         strokeWidth="20"
         strokeLinecap="round"
       />
-
       <path
         d="M 70 100 L 85 45 C 85 35, 95 25, 110 25 L 240 25 C 255 25, 265 35, 265 45 L 280 100"
         fill="none"
@@ -269,31 +295,26 @@ function CoffheeLogoSvg({ className }) {
         strokeWidth="16"
         strokeLinejoin="round"
       />
-
       <path
         d="M 54 150 L 296 150"
         stroke="#a3e635"
         strokeWidth="16"
       />
-
       <path
         d="M 68 340 L 282 340"
         stroke="#a3e635"
         strokeWidth="16"
       />
-
       <path
         d="M 60 220 L 290 220"
         stroke="#a3e635"
         strokeWidth="12"
       />
-
       <path
         d="M 64 280 L 286 280"
         stroke="#a3e635"
         strokeWidth="12"
       />
-
       <circle
         cx="175"
         cy="250"
@@ -302,7 +323,6 @@ function CoffheeLogoSvg({ className }) {
         stroke="#a3e635"
         strokeWidth="14"
       />
-
       <circle
         cx="175"
         cy="250"
@@ -313,7 +333,78 @@ function CoffheeLogoSvg({ className }) {
   );
 }
 
-function App() {
+/* =====================================================
+   SHARED TERMINAL COMPONENTS
+===================================================== */
+
+function InfoRow({ label, value, accent = false }) {
+  return (
+    <div className="cof-info-row">
+      <span>{label}</span>
+      <strong className={accent ? "cof-accent" : ""}>
+        {value ?? "—"}
+      </strong>
+    </div>
+  );
+}
+
+function InfoPanel({
+  eyebrow,
+  title,
+  subtitle,
+  children,
+}) {
+  return (
+    <section className="cof-amm-panel cof-info-panel">
+      <div className="cof-info-head">
+        <span className="cof-eyebrow">
+          {eyebrow}
+        </span>
+
+        <h3>{title}</h3>
+        <p>{subtitle}</p>
+      </div>
+
+      <div className="cof-info-body">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function PanelBottom({ title, cards }) {
+  return (
+    <section className="cof-positions-panel cof-data-bottom">
+      <div className="cof-bottom-heading">
+        <h3>{title}</h3>
+        <span>COFFHEE PRIVATE LIQUIDITY</span>
+      </div>
+
+      <div className="cof-bottom-cards">
+        {cards.map((card) => (
+          <div
+            className="cof-bottom-card"
+            key={card.title}
+          >
+            <span className="cof-eyebrow">
+              {card.eyebrow}
+            </span>
+
+            <h4>{card.title}</h4>
+
+            <p>{card.description}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* =====================================================
+   MAIN APP
+===================================================== */
+
+export default function App() {
   const [activeTab, setActiveTab] =
     useState("Trade");
 
@@ -321,6 +412,12 @@ function App() {
     selectedNetworkKey,
     setSelectedNetworkKey,
   ] = useState("arbitrumSepolia");
+
+  const selectedNetwork =
+    NETWORKS[selectedNetworkKey];
+
+  const schrodingerHookAddress =
+    selectedNetwork.hookAddress;
 
   const [wallet, setWallet] =
     useState(null);
@@ -334,18 +431,8 @@ function App() {
   const [hookError, setHookError] =
     useState("");
 
-  const selectedNetwork =
-    NETWORKS[selectedNetworkKey];
+  /* Private pool state */
 
-  const schrodingerHookAddress =
-    selectedNetwork.hookAddress;
-
-  const eAssetRoutes = useMemo(
-    () => getEAssetRoutes(selectedNetwork),
-    [selectedNetwork]
-  );
-
-  // Enter Pool state
   const [selectedPool, setSelectedPool] =
     useState(mockPools[2]);
 
@@ -364,7 +451,6 @@ function App() {
     setJoinPoolMessage,
   ] = useState("");
 
-  // Existing plan values remain available to the backend.
   const [rebalanceThreshold] =
     useState("150");
 
@@ -376,7 +462,8 @@ function App() {
     setIsPlanActive,
   ] = useState(true);
 
-  // Decryption and permissions
+  /* Decryption */
+
   const [
     targetEntityAddress,
     setTargetEntityAddress,
@@ -397,7 +484,31 @@ function App() {
     setViewerAddress,
   ] = useState("");
 
-  // eAssets
+  /* Markets */
+
+  const [
+    selectedStructuredPool,
+    setSelectedStructuredPool,
+  ] = useState(structuredPools[0]);
+
+  const [
+    structuredDepositAmount,
+    setStructuredDepositAmount,
+  ] = useState("1");
+
+  const [
+    structuredActionMessage,
+    setStructuredActionMessage,
+  ] = useState("");
+
+  const [marketQuery, setMarketQuery] =
+    useState("");
+
+  const [marketFilter, setMarketFilter] =
+    useState("All");
+
+  /* eAssets */
+
   const [
     selectedEAssetSymbol,
     setSelectedEAssetSymbol,
@@ -423,58 +534,87 @@ function App() {
     setEAssetMintMessage,
   ] = useState("");
 
-  // Structured markets
-  const [
-    selectedStructuredPool,
-    setSelectedStructuredPool,
-  ] = useState(structuredPools[0]);
+  const [assetQuery, setAssetQuery] =
+    useState("");
 
-  const [
-    structuredDepositAmount,
-    setStructuredDepositAmount,
-  ] = useState("1");
+  const [assetFilter, setAssetFilter] =
+    useState("All");
 
-  const [
-    structuredActionMessage,
-    setStructuredActionMessage,
-  ] = useState("");
+  const eAssetRoutes = useMemo(
+    () => getEAssetRoutes(selectedNetwork),
+    [selectedNetwork]
+  );
 
   const selectedEAsset =
     eAssetRoutes.find(
-      (asset) =>
-        asset.symbol ===
-        selectedEAssetSymbol
+      (item) =>
+        item.symbol === selectedEAssetSymbol
     ) || eAssetRoutes[0];
 
-  const pageTitle =
-    activeTab === "Trade"
-      ? "Dark Roast Pools"
-      : activeTab === "Markets"
-        ? "Shielded Marketplace"
-        : "eAssets";
+  /* =====================================================
+     TABLE FILTERING
+  ===================================================== */
 
-  const pageDesc =
-    activeTab === "Trade"
-      ? "Dark pools for confidential liquidity and rebalancing without revealing your strategy to the market."
-      : activeTab === "Markets"
-        ? "Browse Coffhee's shielded asset markets backed by structured derivative and credit positions."
-        : "Lock supported assets and mint encrypted Coffhee assets for private trading across dark pools.";
+  const visibleMarkets = useMemo(
+    () =>
+      structuredPools.filter((pool) => {
+        const matchesType =
+          marketFilter === "All" ||
+          pool.type === marketFilter;
+
+        const matchesQuery =
+          `${pool.name} ${pool.id} ${pool.type} ${pool.collateral}`
+            .toLowerCase()
+            .includes(
+              marketQuery.trim().toLowerCase()
+            );
+
+        return matchesType && matchesQuery;
+      }),
+    [marketFilter, marketQuery]
+  );
+
+  const visibleAssets = useMemo(
+    () =>
+      eAssetRoutes.filter((asset) => {
+        const matchesCategory =
+          assetFilter === "All" ||
+          asset.category === assetFilter;
+
+        const matchesQuery =
+          `${asset.symbol} ${asset.name} ${asset.sourceSymbol} ${asset.category}`
+            .toLowerCase()
+            .includes(
+              assetQuery.trim().toLowerCase()
+            );
+
+        return (
+          matchesCategory && matchesQuery
+        );
+      }),
+    [assetFilter, assetQuery, eAssetRoutes]
+  );
+
+  /* =====================================================
+     NETWORK / BACKEND
+  ===================================================== */
 
   const createNetworkPayload = () => ({
     network: selectedNetwork.key,
     networkName: selectedNetwork.name,
     chainId: selectedNetwork.chainId,
-    hookAddress:
-      schrodingerHookAddress,
+    hookAddress: schrodingerHookAddress,
     privacyProvider:
       selectedNetwork.privacyProvider,
   });
 
   useEffect(() => {
     setWallet(null);
+
     setHookMessage(
       `Network selected: ${selectedNetwork.name} / ${selectedNetwork.privacyProvider}`
     );
+
     setHookError("");
     setJoinPoolMessage("");
     setDecryptOutput("");
@@ -531,29 +671,6 @@ function App() {
     schrodingerHookAddress,
   ]);
 
-  const parseApiResponse = async (
-    response
-  ) => {
-    const contentType =
-      response.headers.get(
-        "content-type"
-      ) || "";
-
-    if (
-      contentType.includes(
-        "application/json"
-      )
-    ) {
-      return response.json();
-    }
-
-    const text = await response.text();
-
-    return {
-      message: text,
-    };
-  };
-
   const postToApi = async (
     endpoint,
     payload
@@ -573,28 +690,42 @@ function App() {
       }
     );
 
-    const data =
-      await parseApiResponse(response);
+    const type =
+      response.headers.get(
+        "content-type"
+      ) || "";
+
+    const data = type.includes(
+      "application/json"
+    )
+      ? await response.json()
+      : {
+          message:
+            await response.text(),
+        };
 
     if (!response.ok) {
       throw new Error(
         data?.error ||
           data?.message ||
-          `Request failed with status ${response.status}.`
+          `Request failed: ${response.status}`
       );
     }
 
     return data;
   };
 
+  /* =====================================================
+     WALLET
+  ===================================================== */
+
   const handleNetworkChange = async (
     event
   ) => {
-    const nextKey = event.target.value;
-    const nextNetwork =
-      NETWORKS[nextKey];
+    const network =
+      NETWORKS[event.target.value];
 
-    setSelectedNetworkKey(nextKey);
+    setSelectedNetworkKey(network.key);
     setWallet(null);
 
     if (!window.ethereum) {
@@ -608,20 +739,15 @@ function App() {
         params: [
           {
             chainId:
-              nextNetwork.chainIdHex,
+              network.chainIdHex,
           },
         ],
       });
     } catch (error) {
-      if (
-        error?.code !== 4902 &&
-        error?.code !== -32603
-      ) {
-        setHookError(
-          error?.message ||
-            `Unable to switch to ${nextNetwork.name}.`
-        );
-      }
+      setHookError(
+        error?.message ||
+          `Unable to switch to ${network.name}.`
+      );
     }
   };
 
@@ -647,27 +773,20 @@ function App() {
           )} on ${selectedNetwork.name}`
         );
       } catch (error) {
-        if (
-          error?.code === 4001 ||
-          error?.code ===
-            "ACTION_REJECTED" ||
-          error?.message
-            ?.toLowerCase()
-            .includes("user rejected")
-        ) {
-          setHookError(
-            "Wallet connection rejected. Please approve the request in your wallet."
-          );
-
-          return;
-        }
-
         setHookError(
-          error?.message ||
-            "Wallet connection failed."
+          error?.code === 4001 ||
+            error?.code ===
+              "ACTION_REJECTED"
+            ? "Wallet connection rejected."
+            : error?.message ||
+                "Wallet connection failed."
         );
       }
     };
+
+  /* =====================================================
+     PRIVATE POOL ACTIONS
+  ===================================================== */
 
   const handleJoinPool = async () => {
     try {
@@ -706,7 +825,8 @@ function App() {
             selectedPool.assetIndex,
           depositToken:
             poolDepositToken,
-          amount: poolDepositAmount,
+          amount:
+            poolDepositAmount,
           strategy:
             "Dark Pool JIT Rebalancing",
         }
@@ -714,13 +834,13 @@ function App() {
 
       setJoinPoolMessage(
         data.message ||
-          `Entered ${selectedPool.pair} with ${poolDepositAmount} ${poolDepositToken}.`
+          `Pool entry request accepted for ${selectedPool.pair}.`
       );
 
       setHookMessage(
         data.txHash
           ? `Pool entry submitted: ${data.txHash}`
-          : `Pool entry submitted on ${selectedNetwork.name} in demo mode.`
+          : "Backend response received (no transaction hash supplied)."
       );
     } catch (error) {
       setHookError(
@@ -742,7 +862,8 @@ function App() {
         const data = await postToApi(
           "/api/update-risk-inputs",
           {
-            owner: wallet?.address,
+            owner:
+              wallet?.address,
             pair:
               selectedPool?.pair ||
               "eBTC / eUSD",
@@ -756,10 +877,9 @@ function App() {
 
         setHookMessage(
           data.message ||
-            `Dark Pool JIT Strategy updated: ${
-              data.txHash ||
-              "demo-mode"
-            }`
+            (data.txHash
+              ? `Risk settings updated: ${data.txHash}`
+              : "Settings request accepted.")
         );
       } catch (error) {
         setHookError(
@@ -773,15 +893,15 @@ function App() {
 
   const handleDeactivatePlan =
     async () => {
-      try {
-        if (
-          !window.confirm(
-            "Confirm pausing Dark Pool JIT strategy?"
-          )
-        ) {
-          return;
-        }
+      if (
+        !window.confirm(
+          "Confirm pausing Dark Pool JIT strategy?"
+        )
+      ) {
+        return;
+      }
 
+      try {
         setHookLoading(true);
         setHookError("");
         setHookMessage("");
@@ -789,7 +909,8 @@ function App() {
         const data = await postToApi(
           "/api/deactivate-plan",
           {
-            owner: wallet?.address,
+            owner:
+              wallet?.address,
             pair:
               selectedPool?.pair ||
               "eBTC / eUSD",
@@ -802,10 +923,7 @@ function App() {
 
         setHookMessage(
           data.message ||
-            `Dark Pool JIT Strategy paused: ${
-              data.txHash ||
-              "demo-mode"
-            }`
+            "Plan pause request accepted."
         );
       } catch (error) {
         setHookError(
@@ -816,6 +934,47 @@ function App() {
         setHookLoading(false);
       }
     };
+
+  const handleMockRebalance =
+    async () => {
+      try {
+        setHookLoading(true);
+        setHookError("");
+        setHookMessage("");
+
+        const data = await postToApi(
+          "/api/mock-rebalance",
+          {
+            owner:
+              wallet?.address,
+            pair:
+              selectedPool?.pair ||
+              "eBTC / eUSD",
+            strategy:
+              "Dark Pool JIT Rebalancing",
+            rebalanceThresholdBps:
+              rebalanceThreshold,
+            volatilityBps,
+          }
+        );
+
+        setHookMessage(
+          data.message ||
+            "Preview request accepted."
+        );
+      } catch (error) {
+        setHookError(
+          error?.message ||
+            "Mock rebalance failed."
+        );
+      } finally {
+        setHookLoading(false);
+      }
+    };
+
+  /* =====================================================
+     DECRYPTION
+  ===================================================== */
 
   const handleDecryptPayload =
     async () => {
@@ -828,7 +987,9 @@ function App() {
           );
         }
 
-        if (!targetEntityAddress) {
+        if (
+          !targetEntityAddress.trim()
+        ) {
           throw new Error(
             "Target address required."
           );
@@ -839,7 +1000,8 @@ function App() {
         const data = await postToApi(
           "/api/encrypted-entity",
           {
-            owner: wallet.address,
+            owner:
+              wallet.address,
             target:
               targetEntityAddress,
             pair:
@@ -851,7 +1013,11 @@ function App() {
         );
 
         setDecryptOutput(
-          JSON.stringify(data, null, 2)
+          JSON.stringify(
+            data,
+            null,
+            2
+          )
         );
       } catch (error) {
         setDecryptOutput(
@@ -866,7 +1032,10 @@ function App() {
     };
 
   const handleGrantRowAccess =
-    async (assetIndex, ticker) => {
+    async (
+      assetIndex,
+      ticker
+    ) => {
       try {
         setHookError("");
         setHookMessage("");
@@ -877,7 +1046,9 @@ function App() {
           );
         }
 
-        if (!viewerAddress) {
+        if (
+          !viewerAddress.trim()
+        ) {
           throw new Error(
             "Viewer address required."
           );
@@ -886,8 +1057,10 @@ function App() {
         const data = await postToApi(
           "/api/grant-position-view-access",
           {
-            owner: wallet.address,
-            viewer: viewerAddress,
+            owner:
+              wallet.address,
+            viewer:
+              viewerAddress,
             assetIndex,
             ticker,
             pair:
@@ -900,10 +1073,7 @@ function App() {
 
         setHookMessage(
           data.message ||
-            `Access granted for ${ticker}: ${
-              data.txHash ||
-              "demo-mode"
-            }`
+            "View-access request accepted."
         );
       } catch (error) {
         setHookError(
@@ -913,44 +1083,9 @@ function App() {
       }
     };
 
-  const handleMockRebalance =
-    async () => {
-      try {
-        setHookLoading(true);
-        setHookError("");
-        setHookMessage("");
-
-        const data = await postToApi(
-          "/api/mock-rebalance",
-          {
-            owner: wallet?.address,
-            pair:
-              selectedPool?.pair ||
-              "eBTC / eUSD",
-            strategy:
-              "Dark Pool JIT Rebalancing",
-            rebalanceThresholdBps:
-              rebalanceThreshold,
-            volatilityBps,
-          }
-        );
-
-        setHookMessage(
-          data.message ||
-            `Mock rebalance triggered: ${
-              data.txHash ||
-              "demo-mode"
-            }`
-        );
-      } catch (error) {
-        setHookError(
-          error?.message ||
-            "Mock rebalance failed."
-        );
-      } finally {
-        setHookLoading(false);
-      }
-    };
+  /* =====================================================
+     eASSET MINTING
+  ===================================================== */
 
   const handleSelectEAsset = (
     asset
@@ -983,8 +1118,9 @@ function App() {
 
         if (
           !eAssetDepositAmount ||
-          Number(eAssetDepositAmount) <=
-            0
+          Number(
+            eAssetDepositAmount
+          ) <= 0
         ) {
           throw new Error(
             "Enter a valid deposit amount."
@@ -994,7 +1130,8 @@ function App() {
         const data = await postToApi(
           selectedEAsset.backendEndpoint,
           {
-            owner: wallet.address,
+            owner:
+              wallet.address,
             mintAsset:
               selectedEAsset.symbol,
             route:
@@ -1014,7 +1151,7 @@ function App() {
 
         setEAssetMintMessage(
           data.message ||
-            `Mint request submitted: ${eAssetDepositAmount} ${eAssetSourceToken} → ${selectedEAsset.symbol} on ${selectedNetwork.name}.`
+            "Mint request accepted by the backend."
         );
       } catch (error) {
         setHookError(
@@ -1026,1633 +1163,1265 @@ function App() {
       }
     };
 
-  const renderSchrodingerHookSection =
-    () => (
-      <div
-        className="hl-terminal-workspace"
-        style={{
-          background: "#040404",
-          border:
-            "1px solid #1a1a1a",
-          borderRadius: "6px",
-          overflow: "hidden",
-          color: "#ececec",
+  /* =====================================================
+     SHARED HEADER
+  ===================================================== */
+
+  const currentTitle = {
+    Trade: "Dark Roast Pools",
+    Markets: "Shielded Marketplace",
+    eAssets: "Encrypted Assets",
+  }[activeTab];
+
+  const currentDescription = {
+    Trade:
+      "Confidential AMM liquidity and private strategy rebalancing.",
+    Markets:
+      "Explore confidential derivatives and credit pools without exposing your strategies.",
+    eAssets:
+      "Lock supported assets and mint encrypted Coffhee-only representations.",
+  }[activeTab];
+
+  const renderMarketHeader = (
+    primary,
+    secondary,
+    status
+  ) => (
+    <div className="cof-market-header">
+      <div className="cof-market-current">
+        <strong>{primary}</strong>
+        <span>{secondary}</span>
+      </div>
+
+      <div className="cof-market-status">
+        <span>COFFHEE STATUS</span>
+        <strong>{status}</strong>
+      </div>
+
+      <div className="cof-market-network">
+        <span>
+          Network:{" "}
+          <b>{selectedNetwork.name}</b>
+        </span>
+
+        <span>
+          Hook:{" "}
+          <b>
+            {schrodingerHookAddress.slice(0, 6)}
+            ...
+            {schrodingerHookAddress.slice(-4)}
+          </b>
+        </span>
+      </div>
+    </div>
+  );
+
+  /* =====================================================
+     TRADE: PRIVATE POOL ENTRY
+  ===================================================== */
+
+  const renderPoolControls = () => (
+    <aside className="cof-order-panel cof-entry-panel">
+      <h3>Enter a Private Pool</h3>
+
+      <p className="cof-muted">
+        Deposit a Coffhee asset into a confidential
+        AMM pool. Rebalancing follows your strategy
+        settings.
+      </p>
+
+      <label
+        className="cof-field-label"
+        htmlFor="trade-pool"
+      >
+        Select Pool
+      </label>
+
+      <select
+        id="trade-pool"
+        className="cof-field"
+        value={selectedPool?.pair || ""}
+        onChange={(event) => {
+          setSelectedPool(
+            mockPools.find(
+              (pool) =>
+                pool.pair === event.target.value
+            ) || null
+          );
+
+          setJoinPoolMessage("");
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent:
-              "space-between",
-            alignItems: "center",
-            padding: "12px 15px",
-            borderBottom:
-              "1px solid #1a1a1a",
-            background: "#090909",
-            fontSize: "12px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-            }}
+        <option value="">
+          Choose a Pool
+        </option>
+
+        {mockPools.map((pool) => (
+          <option
+            key={pool.id}
+            value={pool.pair}
           >
-            <span
-              style={{
-                fontWeight: "700",
-                color: "#fff",
-              }}
-            >
-              🎛️ COFFHEE STATUS:
-            </span>
+            {pool.pair}
+          </option>
+        ))}
+      </select>
 
-            <span
-              style={{
-                color: isPlanActive
-                  ? "#a3e635"
-                  : "#ef4444",
-                fontWeight: "700",
-              }}
-            >
-              {isPlanActive
-                ? "● ACTIVE REBALANCE MONITORING"
-                : "● DEACTIVATED PLAN"}
-            </span>
-          </div>
+      <label
+        className="cof-field-label"
+        htmlFor="trade-token"
+      >
+        Deposit Asset
+      </label>
 
-          <div
-            style={{
-              display: "flex",
-              gap: "15px",
-              color: "#888",
-              fontFamily: "monospace",
-            }}
-          >
-            <div>
-              Network:
-              <span
-                style={{
-                  color: "#fff",
-                }}
-              >
-                {" "}
-                {selectedNetwork.name}
-              </span>
-            </div>
+      <select
+        id="trade-token"
+        className="cof-field"
+        value={poolDepositToken}
+        onChange={(event) =>
+          setPoolDepositToken(event.target.value)
+        }
+      >
+        {[
+          "eUSD",
+          "eBTC",
+          "eETH",
+          "eLINK",
+          "eHYPE",
+          "eTSLA",
+        ].map((token) => (
+          <option key={token}>
+            {token}
+          </option>
+        ))}
+      </select>
 
-            <div>
-              Strategy:
-              <span
-                style={{
-                  color: "#fff",
-                }}
-              >
-                {" "}
-                {schrodingerHookAddress.slice(
-                  0,
-                  6
-                )}
-                ...
-                {schrodingerHookAddress.slice(
-                  -4
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
+      <label
+        className="cof-field-label"
+        htmlFor="trade-amount"
+      >
+        Amount
+      </label>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns:
-              "310px 1fr",
-            minHeight: "500px",
-          }}
-        >
-          <div
-            style={{
-              padding: "15px",
-              borderRight:
-                "1px solid #1a1a1a",
-              background: "#070707",
-              display: "flex",
-              flexDirection: "column",
-              gap: "15px",
-            }}
-          >
-            <div
-              style={{
-                borderBottom:
-                  "1px solid #1a1a1a",
-                paddingBottom: "15px",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "14px",
-                  fontWeight: "700",
-                  color: "#fff",
-                  marginBottom: "4px",
-                }}
-              >
-                Enter a Private Pool
-              </div>
+      <input
+        id="trade-amount"
+        className="cof-field"
+        type="number"
+        min="0"
+        step="any"
+        placeholder="0.00"
+        value={poolDepositAmount}
+        onChange={(event) =>
+          setPoolDepositAmount(
+            event.target.value
+          )
+        }
+      />
 
-              <div
-                style={{
-                  fontSize: "11px",
-                  color: "#777",
-                  marginBottom: "15px",
-                  lineHeight: 1.5,
-                }}
-              >
-                Deposit your Coffhee
-                assets into a private
-                pool. The strategy
-                monitors and rebalances
-                in the background.
-              </div>
+      {selectedPool && (
+        <div className="cof-mini-summary">
+          <strong>
+            {selectedPool.pair}
+          </strong>
 
-              <div
-                style={{
-                  marginBottom: "12px",
-                }}
-              >
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "11px",
-                    color: "#666",
-                    marginBottom: "5px",
-                  }}
-                >
-                  Select Pool
-                </label>
+          <InfoRow
+            label="Pool type"
+            value={selectedPool.poolType}
+          />
 
-                <select
-                  value={
-                    selectedPool?.pair ||
-                    ""
-                  }
-                  onChange={(event) => {
-                    const pool =
-                      mockPools.find(
-                        (item) =>
-                          item.pair ===
-                          event.target.value
-                      );
-
-                    setSelectedPool(
-                      pool || null
-                    );
-
-                    setJoinPoolMessage(
-                      ""
-                    );
-                  }}
-                  style={{
-                    width: "100%",
-                    padding: "9px",
-                    background: "#111",
-                    border:
-                      "1px solid #222",
-                    borderRadius: "4px",
-                    color: "#fff",
-                    outline: "none",
-                  }}
-                >
-                  <option value="">
-                    Choose a Pool
-                  </option>
-
-                  {mockPools.map(
-                    (pool) => (
-                      <option
-                        key={pool.id}
-                        value={pool.pair}
-                      >
-                        {pool.pair}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
-
-              <div
-                style={{
-                  marginBottom: "12px",
-                }}
-              >
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "11px",
-                    color: "#666",
-                    marginBottom: "5px",
-                  }}
-                >
-                  Deposit Asset
-                </label>
-
-                <select
-                  value={
-                    poolDepositToken
-                  }
-                  onChange={(event) => {
-                    setPoolDepositToken(
-                      event.target.value
-                    );
-
-                    setJoinPoolMessage(
-                      ""
-                    );
-                  }}
-                  style={{
-                    width: "100%",
-                    padding: "9px",
-                    background: "#111",
-                    border:
-                      "1px solid #222",
-                    borderRadius: "4px",
-                    color: "#fff",
-                    outline: "none",
-                  }}
-                >
-                  <option>eUSD</option>
-                  <option>eBTC</option>
-                  <option>eETH</option>
-                  <option>eLINK</option>
-                  <option>eHYPE</option>
-                  <option>eTSLA</option>
-                </select>
-              </div>
-
-              <div
-                style={{
-                  marginBottom: "14px",
-                }}
-              >
-                <label
-                  style={{
-                    display: "block",
-                    fontSize: "11px",
-                    color: "#666",
-                    marginBottom: "5px",
-                  }}
-                >
-                  Amount
-                </label>
-
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="0.00"
-                  value={
-                    poolDepositAmount
-                  }
-                  onChange={(event) => {
-                    setPoolDepositAmount(
-                      event.target.value
-                    );
-
-                    setJoinPoolMessage(
-                      ""
-                    );
-                  }}
-                  style={{
-                    width: "100%",
-                    padding: "9px",
-                    background: "#111",
-                    border:
-                      "1px solid #222",
-                    borderRadius: "4px",
-                    color: "#fff",
-                    outline: "none",
-                    boxSizing:
-                      "border-box",
-                  }}
-                />
-              </div>
-
-              {selectedPool && (
-                <div
-                  style={{
-                    background: "#0b0b0b",
-                    border:
-                      "1px solid #1c1c1c",
-                    borderRadius: "5px",
-                    padding: "12px",
-                    marginBottom: "14px",
-                  }}
-                >
-                  <div
-                    style={{
-                      color: "#fff",
-                      fontWeight: "600",
-                      marginBottom: "6px",
-                    }}
-                  >
-                    {selectedPool.pair}
-                  </div>
-
-                  <div
-                    style={{
-                      color: "#888",
-                      fontSize: "11px",
-                    }}
-                  >
-                    Pool Type
-                  </div>
-
-                  <div
-                    style={{
-                      color: "#fff",
-                      fontSize: "12px",
-                      marginBottom: "10px",
-                    }}
-                  >
-                    {
-                      selectedPool.poolType
-                    }
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent:
-                        "space-between",
-                      fontSize: "11px",
-                      color: "#777",
-                    }}
-                  >
-                    <span>Status</span>
-
-                    <span
-                      style={{
-                        color: "#a3e635",
-                      }}
-                    >
-                      {
-                        selectedPool.status
-                      }
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <button
-                onClick={handleJoinPool}
-                disabled={
-                  hookLoading ||
-                  !selectedPool ||
-                  !poolDepositAmount
-                }
-                style={{
-                  width: "100%",
-                  padding: "11px",
-                  background: "#a3e635",
-                  color: "#000",
-                  border: "none",
-                  borderRadius: "4px",
-                  fontWeight: "700",
-                  cursor:
-                    hookLoading ||
-                    !selectedPool ||
-                    !poolDepositAmount
-                      ? "not-allowed"
-                      : "pointer",
-                  opacity:
-                    hookLoading ||
-                    !selectedPool ||
-                    !poolDepositAmount
-                      ? 0.65
-                      : 1,
-                }}
-              >
-                {hookLoading
-                  ? "Entering Pool..."
-                  : "Enter Pool"}
-              </button>
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: "8px",
-                  marginTop: "10px",
-                }}
-              >
-                <button
-                  onClick={
-                    handleUpdateInputs
-                  }
-                  disabled={hookLoading}
-                  style={{
-                    flex: 1,
-                    padding: "6px",
-                    background: "#161616",
-                    border:
-                      "1px solid #333",
-                    color: "#fff",
-                    fontSize: "11px",
-                    borderRadius: "3px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Save Settings
-                </button>
-
-                {isPlanActive && (
-                  <button
-                    onClick={
-                      handleDeactivatePlan
-                    }
-                    disabled={hookLoading}
-                    style={{
-                      padding: "6px",
-                      background:
-                        "rgba(239,68,68,0.1)",
-                      border:
-                        "1px solid #ef4444",
-                      color: "#ef4444",
-                      fontSize: "11px",
-                      borderRadius: "3px",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Pause
-                  </button>
-                )}
-
-                <button
-                  onClick={
-                    handleMockRebalance
-                  }
-                  disabled={hookLoading}
-                  style={{
-                    flex: 1,
-                    padding: "6px",
-                    background:
-                      "rgba(163,230,21,0.08)",
-                    border:
-                      "1px solid #a3e635",
-                    color: "#a3e635",
-                    fontSize: "11px",
-                    borderRadius: "3px",
-                    cursor: "pointer",
-                    fontWeight: "600",
-                  }}
-                >
-                  Preview
-                </button>
-              </div>
-
-              {joinPoolMessage && (
-                <div
-                  style={{
-                    marginTop: "12px",
-                    color: "#a3e635",
-                    fontSize: "11px",
-                  }}
-                >
-                  {joinPoolMessage}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div
-                style={{
-                  fontSize: "11px",
-                  color: "#a3e635",
-                  marginBottom: "6px",
-                  fontWeight: "700",
-                }}
-              >
-                🔒 DECRYPTION FIELD
-              </div>
-
-              <div
-                style={{
-                  background: "#111",
-                  border:
-                    "1px solid #222",
-                  padding: "6px",
-                  borderRadius: "4px",
-                  marginBottom: "8px",
-                }}
-              >
-                <input
-                  type="text"
-                  placeholder="Target token, pool, or position address"
-                  value={
-                    targetEntityAddress
-                  }
-                  onChange={(event) =>
-                    setTargetEntityAddress(
-                      event.target.value
-                    )
-                  }
-                  style={{
-                    background:
-                      "transparent",
-                    border: "none",
-                    color: "#fff",
-                    width: "100%",
-                    fontSize: "11px",
-                    outline: "none",
-                    fontFamily:
-                      "monospace",
-                  }}
-                />
-              </div>
-
-              <button
-                onClick={
-                  handleDecryptPayload
-                }
-                disabled={isDecrypting}
-                style={{
-                  width: "100%",
-                  padding: "6px",
-                  background: "#a3e635",
-                  color: "#000",
-                  border: "none",
-                  borderRadius: "3px",
-                  fontSize: "11px",
-                  fontWeight: "700",
-                  cursor: "pointer",
-                }}
-              >
-                {isDecrypting
-                  ? "Computing Plaintext Vectors..."
-                  : "Decrypt Active Entity"}
-              </button>
-
-              {decryptOutput && (
-                <pre
-                  style={{
-                    background: "#020202",
-                    border:
-                      "1px solid #14250e",
-                    padding: "8px",
-                    borderRadius: "3px",
-                    color: "#a3e635",
-                    fontSize: "10px",
-                    fontFamily:
-                      "monospace",
-                    whiteSpace:
-                      "pre-wrap",
-                    margin:
-                      "10px 0 0 0",
-                  }}
-                >
-                  {decryptOutput}
-                </pre>
-              )}
-            </div>
-
-            <div
-              style={{
-                marginTop: "auto",
-                borderTop:
-                  "1px solid #1a1a1a",
-                paddingTop: "10px",
-              }}
-            >
-              {hookMessage && (
-                <div
-                  style={{
-                    fontSize: "10px",
-                    color: "#a3e635",
-                    marginBottom: "4px",
-                  }}
-                >
-                  › {hookMessage}
-                </div>
-              )}
-
-              {hookError && (
-                <div
-                  style={{
-                    fontSize: "10px",
-                    color: "#ef4444",
-                    marginBottom: "4px",
-                  }}
-                >
-                  › {hookError}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: "20px",
-              background: "#050505",
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent:
-                  "space-between",
-                alignItems: "center",
-                marginBottom: "15px",
-                borderBottom:
-                  "1px solid #141414",
-                paddingBottom: "10px",
-              }}
-            >
-              <div>
-                <h3
-                  style={{
-                    margin: 0,
-                    fontSize: "16px",
-                    fontWeight: "700",
-                    color: "#fff",
-                  }}
-                >
-                  Active Multi-Asset
-                  Positions
-                </h3>
-
-                <div
-                  style={{
-                    fontSize: "10px",
-                    color: "#666",
-                    fontFamily:
-                      "monospace",
-                    marginTop: "4px",
-                  }}
-                >
-                  Strategy:{" "}
-                  {
-                    schrodingerHookAddress
-                  }
-                </div>
-
-                <p
-                  style={{
-                    margin:
-                      "2px 0 0 0",
-                    fontSize: "11px",
-                    color: "#666",
-                  }}
-                >
-                  Rebalancing positions
-                  using encrypted tokens.
-                </p>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  background: "#111",
-                  padding: "4px 8px",
-                  borderRadius: "4px",
-                  border:
-                    "1px solid #222",
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: "10px",
-                    color: "#888",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  Viewer Wallet Slot:
-                </span>
-
-                <input
-                  type="text"
-                  placeholder="0xAuditorAddress..."
-                  value={viewerAddress}
-                  onChange={(event) =>
-                    setViewerAddress(
-                      event.target.value
-                    )
-                  }
-                  style={{
-                    background:
-                      "transparent",
-                    border: "none",
-                    color: "#fff",
-                    fontSize: "11px",
-                    width: "130px",
-                    outline: "none",
-                    fontFamily:
-                      "monospace",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "12px",
-              }}
-            >
-              {initialPositions.map(
-                (position) => (
-                  <div
-                    key={
-                      position.assetIndex
-                    }
-                    style={{
-                      background:
-                        "#0b0b0b",
-                      border:
-                        "1px solid #1c1c1c",
-                      borderRadius: "5px",
-                      padding:
-                        "12px 15px",
-                      display: "flex",
-                      flexDirection:
-                        "column",
-                      gap: "10px",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent:
-                          "space-between",
-                        alignItems:
-                          "center",
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems:
-                            "center",
-                          gap: "10px",
-                        }}
-                      >
-                        <span
-                          style={{
-                            background:
-                              "#222",
-                            padding:
-                              "2px 6px",
-                            borderRadius:
-                              "3px",
-                            fontSize:
-                              "10px",
-                            color:
-                              "#a3e635",
-                            fontFamily:
-                              "monospace",
-                            fontWeight:
-                              "700",
-                          }}
-                        >
-                          INDEX{" "}
-                          {
-                            position.assetIndex
-                          }
-                        </span>
-
-                        <strong
-                          style={{
-                            fontSize:
-                              "14px",
-                            color: "#fff",
-                          }}
-                        >
-                          {position.pair}
-                        </strong>
-
-                        <span
-                          style={{
-                            fontSize:
-                              "11px",
-                            color: "#666",
-                          }}
-                        >
-                          (
-                          {
-                            position.poolType
-                          }
-                          )
-                        </span>
-                      </div>
-
-                      <span
-                        style={{
-                          fontSize:
-                            "11px",
-                          color: "#888",
-                          fontFamily:
-                            "monospace",
-                        }}
-                      >
-                        Asset:{" "}
-                        {position.tokenAddress.slice(
-                          0,
-                          6
-                        )}
-                        ...
-                        {position.tokenAddress.slice(
-                          -4
-                        )}
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(4, 1fr)",
-                        gap: "10px",
-                        background:
-                          "#070707",
-                        padding:
-                          "8px 12px",
-                        borderRadius:
-                          "4px",
-                        border:
-                          "1px solid #141414",
-                      }}
-                    >
-                      <div>
-                        <div
-                          style={{
-                            fontSize:
-                              "10px",
-                            color: "#555",
-                          }}
-                        >
-                          ENCRYPTED EXPOSURE
-                        </div>
-
-                        <div
-                          style={{
-                            fontSize:
-                              "12px",
-                            color: "#fff",
-                            fontFamily:
-                              "monospace",
-                            fontWeight:
-                              "600",
-                          }}
-                        >
-                          {
-                            position.exposure
-                          }
-                        </div>
-                      </div>
-
-                      <div>
-                        <div
-                          style={{
-                            fontSize:
-                              "10px",
-                            color: "#555",
-                          }}
-                        >
-                          TARGET ALLOCATION
-                        </div>
-
-                        <div
-                          style={{
-                            fontSize:
-                              "12px",
-                            color: "#aaa",
-                            fontFamily:
-                              "monospace",
-                          }}
-                        >
-                          {position.target}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div
-                          style={{
-                            fontSize:
-                              "10px",
-                            color: "#555",
-                          }}
-                        >
-                          CALCULATED DRIFT
-                        </div>
-
-                        <div
-                          style={{
-                            fontSize:
-                              "12px",
-                            color:
-                              "#ef4444",
-                            fontFamily:
-                              "monospace",
-                          }}
-                        >
-                          {position.drift}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div
-                          style={{
-                            fontSize:
-                              "10px",
-                            color: "#555",
-                          }}
-                        >
-                          LAST REBALANCE DELTA
-                        </div>
-
-                        <div
-                          style={{
-                            fontSize:
-                              "12px",
-                            color:
-                              "#a3e635",
-                            fontFamily:
-                              "monospace",
-                          }}
-                        >
-                          {
-                            position.lastDelta
-                          }
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent:
-                          "space-between",
-                        alignItems:
-                          "center",
-                        fontSize: "11px",
-                        paddingTop: "4px",
-                      }}
-                    >
-                      <div
-                        style={{
-                          color: "#a3e635",
-                        }}
-                      >
-                        ● Status:{" "}
-                        <span
-                          style={{
-                            color: "#ccc",
-                          }}
-                        >
-                          {position.status}
-                        </span>
-                      </div>
-
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "8px",
-                        }}
-                      >
-                        <button
-                          onClick={() =>
-                            setTargetEntityAddress(
-                              position.tokenAddress
-                            )
-                          }
-                          style={{
-                            background:
-                              "#161616",
-                            border:
-                              "1px solid #222",
-                            color: "#bbb",
-                            fontSize:
-                              "10px",
-                            padding:
-                              "4px 8px",
-                            borderRadius:
-                              "2px",
-                            cursor:
-                              "pointer",
-                          }}
-                        >
-                          Push to Decryptor
-                        </button>
-
-                        <button
-                          onClick={() =>
-                            handleGrantRowAccess(
-                              position.assetIndex,
-                              position.ticker
-                            )
-                          }
-                          style={{
-                            background:
-                              "rgba(163,230,21,0.08)",
-                            border:
-                              "1px solid #a3e635",
-                            color:
-                              "#a3e635",
-                            fontSize:
-                              "10px",
-                            padding:
-                              "4px 8px",
-                            borderRadius:
-                              "2px",
-                            cursor:
-                              "pointer",
-                            fontWeight:
-                              "600",
-                          }}
-                        >
-                          View Pool
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )
-              )}
-            </div>
-
-            <div
-              style={{
-                marginTop: "auto",
-                borderTop:
-                  "1px solid #141414",
-                paddingTop: "12px",
-                display: "flex",
-                justifyContent:
-                  "space-between",
-                fontSize: "11px",
-                color: "#444",
-              }}
-            >
-              <span>
-                IPoolManager Routing
-                Core: Verified
-              </span>
-
-              <span>
-                beforeSwap: True
-              </span>
-
-              <span>
-                afterSwap: True
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-
-  const renderLendSection = () => (
-    <div className="marketplace-shell">
-      <div className="marketplace-toolbar">
-        <div className="search-box">
-          <span>⌕</span>
-
-          <input
-            placeholder="Search dark derivative or credit pools"
+          <InfoRow
+            label="Status"
+            value={selectedPool.status}
+            accent
           />
         </div>
+      )}
 
-        <div className="marketplace-filters">
-          <button className="filter-chip active">
-            All
-          </button>
+      <button
+        className="cof-primary-btn"
+        type="button"
+        onClick={handleJoinPool}
+        disabled={
+          hookLoading ||
+          !selectedPool ||
+          !(Number(poolDepositAmount) > 0)
+        }
+      >
+        {hookLoading
+          ? "Entering Pool..."
+          : "Enter Pool"}
+      </button>
 
-          <button className="filter-chip">
-            Derivatives
-          </button>
+      <div className="cof-button-row">
+        <button
+          type="button"
+          onClick={handleUpdateInputs}
+          disabled={hookLoading}
+        >
+          Save Settings
+        </button>
 
-          <button className="filter-chip">
-            Credit
+        {isPlanActive && (
+          <button
+            type="button"
+            onClick={handleDeactivatePlan}
+            disabled={hookLoading}
+          >
+            Pause
           </button>
+        )}
 
-          <button className="filter-chip">
-            Lower Risk
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleMockRebalance}
+          disabled={hookLoading}
+        >
+          Preview
+        </button>
       </div>
 
-      <div className="marketplace-table-wrap">
-        <table className="marketplace-table">
-          <thead>
-            <tr>
-              <th>Pool</th>
-              <th>Type</th>
-              <th>Est. Yield</th>
-              <th>Entry</th>
-              <th>Capacity</th>
-              <th>Collateral</th>
-              <th />
-            </tr>
-          </thead>
+      {joinPoolMessage && (
+        <p
+          className="cof-success"
+          role="status"
+        >
+          {joinPoolMessage}
+        </p>
+      )}
 
-          <tbody>
-            {structuredPools.map(
-              (pool) => (
-                <tr key={pool.id}>
-                  <td>
-                    <div className="bond-name-cell">
-                      <div className="bond-badge">
-                        {pool.type ===
-                        "Dark Credit"
-                          ? "DC"
-                          : "DD"}
-                      </div>
+      <div className="cof-entry-divider" />
 
-                      <div>
+      <h4 className="cof-accent">
+        🔒 DECRYPTION FIELD
+      </h4>
+
+      <input
+        className="cof-field"
+        type="text"
+        placeholder="Target token, pool, or position address"
+        value={targetEntityAddress}
+        onChange={(event) =>
+          setTargetEntityAddress(
+            event.target.value
+          )
+        }
+      />
+
+      <button
+        className="cof-primary-btn"
+        type="button"
+        onClick={handleDecryptPayload}
+        disabled={isDecrypting}
+      >
+        {isDecrypting
+          ? "Decrypting..."
+          : "Decrypt Active Entity"}
+      </button>
+
+      {decryptOutput && (
+        <pre className="cof-decrypt-output">
+          {decryptOutput}
+        </pre>
+      )}
+
+      {hookMessage && (
+        <p
+          className="cof-success"
+          role="status"
+        >
+          {hookMessage}
+        </p>
+      )}
+
+      {hookError && (
+        <p
+          className="cof-error"
+          role="alert"
+        >
+          {hookError}
+        </p>
+      )}
+    </aside>
+  );
+
+  /* =====================================================
+     TRADE: ENCRYPTED POSITIONS
+  ===================================================== */
+
+  const renderPositions = () => (
+    <section className="cof-positions-panel cof-trade-positions">
+      <div className="cof-bottom-heading">
+        <div>
+          <h3>
+            Active Multi-Asset Positions
+          </h3>
+
+          <span>
+            DEMO POSITION DATA · HOOK{" "}
+            {schrodingerHookAddress.slice(0, 8)}
+            ...
+          </span>
+        </div>
+
+        <label className="cof-viewer-label">
+          Viewer Wallet
+
+          <input
+            type="text"
+            placeholder="0xAuditorAddress..."
+            value={viewerAddress}
+            onChange={(event) =>
+              setViewerAddress(
+                event.target.value
+              )
+            }
+          />
+        </label>
+      </div>
+
+      <div className="cof-position-cards">
+        {initialPositions.map((position) => (
+          <div
+            className="cof-position-card"
+            key={position.assetIndex}
+          >
+            <div className="cof-position-title">
+              <span className="cof-token-badge">
+                INDEX {position.assetIndex}
+              </span>
+
+              <strong>
+                {position.pair}
+              </strong>
+            </div>
+
+            <p className="cof-muted">
+              {position.poolType} ·{" "}
+              {position.tokenAddress.slice(0, 6)}
+              ...
+              {position.tokenAddress.slice(-4)}
+            </p>
+
+            <div className="cof-position-metrics">
+              <InfoRow
+                label="Exposure"
+                value={position.exposure}
+              />
+
+              <InfoRow
+                label="Target"
+                value={position.target}
+              />
+
+              <InfoRow
+                label="Drift"
+                value={position.drift}
+              />
+
+              <InfoRow
+                label="Last delta"
+                value={position.lastDelta}
+                accent
+              />
+            </div>
+
+            <p className="cof-success">
+              ● {position.status}
+            </p>
+
+            <div className="cof-button-row">
+              <button
+                type="button"
+                onClick={() =>
+                  setTargetEntityAddress(
+                    position.tokenAddress
+                  )
+                }
+              >
+                Push to Decryptor
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  handleGrantRowAccess(
+                    position.assetIndex,
+                    position.ticker
+                  )
+                }
+              >
+                Grant View Access
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  /* =====================================================
+     TRADE SCREEN
+  ===================================================== */
+
+  const renderTrade = () => (
+    <div className="hl-terminal-workspace cof-terminal">
+      {renderMarketHeader(
+        selectedPool?.pair ||
+          "eBTC / eUSD",
+        selectedPool?.poolType ||
+          "Confidential AMM Pool",
+        isPlanActive
+          ? "● ACTIVE REBALANCE MONITORING"
+          : "● DEACTIVATED PLAN"
+      )}
+
+      <div className="cof-terminal-grid">
+        <section
+          className="cof-chart-panel"
+          aria-label="Demo OHLCV market chart"
+        >
+          <CoffheeTradingChart
+            pair={
+              selectedPool?.pair ||
+              "eBTC / eUSD"
+            }
+          />
+        </section>
+
+        <section
+          className="cof-amm-panel"
+          aria-label="Confidential AMM analytics"
+        >
+          <CoffheeAMMPool
+            pool={selectedPool}
+            network={selectedNetwork}
+            isPlanActive={isPlanActive}
+          />
+        </section>
+
+        {renderPoolControls()}
+
+        {renderPositions()}
+      </div>
+    </div>
+  );
+
+  /* =====================================================
+     MARKETS SCREEN: MARKET TABLE
+  ===================================================== */
+
+  const renderMarkets = () => (
+    <div className="hl-terminal-workspace cof-terminal cof-data-terminal">
+      {renderMarketHeader(
+        selectedStructuredPool.name,
+        "Confidential derivatives & credit pools",
+        "● MARKET EXPLORER · DEMO DATA"
+      )}
+
+      <div className="cof-terminal-grid">
+        {/* LEFT: MARKET TABLE */}
+
+        <section
+          className="cof-chart-panel cof-table-panel"
+          aria-label="Confidential markets table"
+        >
+          <div className="cof-table-heading">
+            <div>
+              <h3>Markets</h3>
+
+              <p>
+                Explore private AMM pools ·
+                demo listings
+              </p>
+            </div>
+
+            <span className="cof-token-badge">
+              {visibleMarkets.length} POOLS
+            </span>
+          </div>
+
+          <div className="cof-table-toolbar">
+            <input
+              aria-label="Search markets"
+              placeholder="Search markets, pool type, or collateral"
+              value={marketQuery}
+              onChange={(event) =>
+                setMarketQuery(
+                  event.target.value
+                )
+              }
+            />
+
+            <div className="cof-filter-row">
+              {[
+                "All",
+                "Dark Derivatives",
+                "Dark Credit",
+              ].map((filter) => (
+                <button
+                  type="button"
+                  key={filter}
+                  className={
+                    marketFilter === filter
+                      ? "selected"
+                      : ""
+                  }
+                  onClick={() =>
+                    setMarketFilter(filter)
+                  }
+                >
+                  {filter === "All"
+                    ? "All"
+                    : filter === "Dark Derivatives"
+                      ? "Derivatives"
+                      : "Credit"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="cof-table-scroll">
+            <table className="cof-dense-table">
+              <thead>
+                <tr>
+                  <th>Market</th>
+                  <th>Type</th>
+                  <th>Est. yield*</th>
+                  <th>Collateral</th>
+                  <th>Risk</th>
+                  <th>Capacity*</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {visibleMarkets.map((pool) => (
+                  <tr
+                    key={pool.id}
+                    className={
+                      selectedStructuredPool.id ===
+                      pool.id
+                        ? "selected"
+                        : ""
+                    }
+                    onClick={() => {
+                      setSelectedStructuredPool(
+                        pool
+                      );
+                      setStructuredActionMessage(
+                        ""
+                      );
+                    }}
+                  >
+                    <td>
+                      <button
+                        className="cof-row-selector"
+                        type="button"
+                        onClick={() => {
+                          setSelectedStructuredPool(
+                            pool
+                          );
+
+                          setStructuredActionMessage(
+                            ""
+                          );
+                        }}
+                      >
                         <strong>
                           {pool.name}
                         </strong>
 
-                        <span>
+                        <small>
                           {pool.id}
-                        </span>
-                      </div>
-                    </div>
-                  </td>
+                        </small>
+                      </button>
+                    </td>
 
-                  <td>{pool.type}</td>
+                    <td>{pool.type}</td>
 
-                  <td className="green-text">
-                    {pool.apr}
-                  </td>
+                    <td className="cof-accent">
+                      {pool.apr}
+                    </td>
 
-                  <td>{pool.price}</td>
-                  <td>{pool.supply}</td>
-                  <td>{pool.collateral}</td>
+                    <td>{pool.collateral}</td>
+                    <td>{pool.risk}</td>
+                    <td>{pool.supply}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
-                  <td>
-                    <button
-                      className="table-action-btn"
-                      onClick={() => {
-                        setSelectedStructuredPool(
-                          pool
-                        );
-
-                        setStructuredDepositAmount(
-                          "1"
-                        );
-
-                        setStructuredActionMessage(
-                          ""
-                        );
-                      }}
-                    >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              )
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {selectedStructuredPool && (
-        <div className="bond-info-card">
-          <div className="bond-info-header">
-            <div>
-              <span className="bond-info-eyebrow">
-                Selected Private Strategy
-              </span>
-
-              <h3>
-                {
-                  selectedStructuredPool.name
-                }
-              </h3>
-
-              <p>
-                {
-                  selectedStructuredPool.description
-                }
+            {visibleMarkets.length === 0 && (
+              <p className="cof-empty">
+                No matching markets.
               </p>
-            </div>
-
-            <div className="bond-info-badge">
-              Enter Pool
-            </div>
-          </div>
-
-          <div className="bond-info-grid">
-            <div className="bond-info-stat">
-              <span>Pool Type</span>
-
-              <strong>
-                {
-                  selectedStructuredPool.type
-                }
-              </strong>
-            </div>
-
-            <div className="bond-info-stat">
-              <span>Est. Yield</span>
-
-              <strong>
-                {
-                  selectedStructuredPool.apr
-                }
-              </strong>
-            </div>
-
-            <div className="bond-info-stat">
-              <span>Collateral</span>
-
-              <strong>
-                {
-                  selectedStructuredPool.collateral
-                }
-              </strong>
-            </div>
-
-            <div className="bond-info-stat">
-              <span>Risk</span>
-
-              <strong>
-                {
-                  selectedStructuredPool.risk
-                }
-              </strong>
-            </div>
-          </div>
-
-          <div
-            className="bond-info-grid"
-            style={{
-              marginTop: "12px",
-            }}
-          >
-            <div className="bond-info-stat">
-              <span>Structure</span>
-
-              <strong>
-                eAsset Pool
-              </strong>
-            </div>
-
-            <div className="bond-info-stat">
-              <span>Position Layer</span>
-
-              <strong>Bond</strong>
-            </div>
-
-            <div className="bond-info-stat">
-              <span>Settlement</span>
-
-              <strong>eUSD</strong>
-            </div>
-
-            <div className="bond-info-stat">
-              <span>Network</span>
-
-              <strong>
-                {selectedNetwork.name}
-              </strong>
-            </div>
-          </div>
-
-          <div className="bond-action-row">
-            <div className="bond-amount-box">
-              <label>
-                Deposit Amount
-              </label>
-
-              <input
-                type="number"
-                min="1"
-                value={
-                  structuredDepositAmount
-                }
-                onChange={(event) =>
-                  setStructuredDepositAmount(
-                    event.target.value
-                  )
-                }
-                className="bond-amount-input"
-              />
-            </div>
-
-            <button
-              className="primary-action bond-action-btn"
-              onClick={() => {
-                const amount = Number(
-                  structuredDepositAmount
-                );
-
-                if (
-                  !amount ||
-                  amount <= 0
-                ) {
-                  setStructuredActionMessage(
-                    "Enter a valid deposit amount."
-                  );
-
-                  return;
-                }
-
-                setStructuredActionMessage(
-                  `Demo action: entered ${selectedStructuredPool.name} with ${amount} ${selectedStructuredPool.collateral} on ${selectedNetwork.name}.`
-                );
-              }}
-            >
-              Enter Private Pool
-            </button>
-          </div>
-
-          {structuredActionMessage && (
-            <p className="swap-helper-text success">
-              {
-                structuredActionMessage
-              }
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  const renderEusdSection = () => (
-    <div className="terminal-card">
-      <div className="terminal-header">
-        <span className="dot red" />
-        <span className="dot yellow" />
-        <span className="dot green" />
-
-        <div className="terminal-title">
-          root@coffhee:~/eassets
-        </div>
-      </div>
-
-      <div className="eusd-layout">
-        <div className="trade-card">
-          <div className="card-topline">
-            <span>Mint eAssets</span>
-
-            <button className="mini-link">
-              Route Settings
-            </button>
-          </div>
-
-          <div className="collateral-switcher">
-            {eAssetRoutes.map(
-              (asset) => (
-                <button
-                  key={asset.symbol}
-                  className={`filter-chip ${
-                    selectedEAsset.symbol ===
-                    asset.symbol
-                      ? "active"
-                      : ""
-                  }`}
-                  onClick={() =>
-                    handleSelectEAsset(
-                      asset
-                    )
-                  }
-                >
-                  {asset.symbol}
-                </button>
-              )
             )}
           </div>
 
-          <div className="token-panel">
-            <div className="token-panel-header">
-              <span>
-                {selectedEAsset.name}
-              </span>
+          <p className="cof-table-footnote">
+            *Estimated yields, entry prices
+            and capacity are sample values;
+            not live liquidity or investment offers.
+          </p>
+        </section>
 
-              <span>
-                {
-                  selectedEAsset.sourceChain
-                }
-                {selectedEAsset.sourceChain !==
-                  selectedEAsset.destinationChain &&
-                  ` → ${selectedEAsset.destinationChain}`}
-              </span>
-            </div>
+        {/* MIDDLE: SELECTED MARKET */}
 
-            <div
-              style={{
-                padding: "12px 0",
-                color: "#888",
-                fontSize: "12px",
-              }}
-            >
-              Lock supported collateral
-              and mint{" "}
-              {selectedEAsset.symbol} for
-              use inside Coffhee private
-              pools on{" "}
-              {selectedNetwork.name}.
-            </div>
+        <InfoPanel
+          eyebrow="Selected Market"
+          title={
+            selectedStructuredPool.name
+          }
+          subtitle={
+            selectedStructuredPool.description
+          }
+        >
+          <InfoRow
+            label="Pool ID"
+            value={selectedStructuredPool.id}
+          />
+
+          <InfoRow
+            label="Type"
+            value={selectedStructuredPool.type}
+          />
+
+          <InfoRow
+            label="Illustrative yield"
+            value={selectedStructuredPool.apr}
+            accent
+          />
+
+          <InfoRow
+            label="Demo entry"
+            value={selectedStructuredPool.price}
+          />
+
+          <InfoRow
+            label="Maturity"
+            value={selectedStructuredPool.maturity}
+          />
+
+          <InfoRow
+            label="Risk"
+            value={selectedStructuredPool.risk}
+          />
+
+          <InfoRow
+            label="Collateral"
+            value={selectedStructuredPool.collateral}
+          />
+
+          <div className="cof-route-caption">
+            Confidential AMM · Uniswap v4
+            PoolManager → Schrödinger Hook
           </div>
+        </InfoPanel>
 
-          <div className="token-panel">
-            <div className="token-panel-header">
-              <span>
-                Collateral deposit
-              </span>
+        {/* RIGHT: MARKET ENTRY */}
 
-              <span>
-                Route:{" "}
-                {selectedEAsset.route}
-              </span>
-            </div>
+        <aside className="cof-order-panel cof-entry-panel">
+          <h3>Enter Private Market</h3>
 
-            <div className="token-row">
-              <input
-                type="number"
-                min="0"
-                step="any"
-                placeholder="0.0"
-                value={
-                  eAssetDepositAmount
-                }
-                onChange={(event) =>
-                  setEAssetDepositAmount(
-                    event.target.value
-                  )
-                }
-                className="amount-input"
-              />
+          <p className="cof-muted">
+            Review the selected market and configure
+            a demonstration deposit. No live
+            transaction is sent by this control.
+          </p>
 
-              <select
-                value={
-                  eAssetSourceToken
-                }
-                onChange={(event) =>
-                  setEAssetSourceToken(
-                    event.target.value
-                  )
-                }
-                className="token-select"
-              >
-                {selectedEAsset.acceptedCollateral.map(
-                  (token) => (
-                    <option
-                      key={token}
-                      value={token}
-                    >
-                      {token}
-                    </option>
-                  )
-                )}
-              </select>
-            </div>
-          </div>
+          <label
+            className="cof-field-label"
+            htmlFor="market-selected"
+          >
+            Selected Market
+          </label>
 
-          <div className="limit-config-grid">
-            <div className="config-card">
-              <label>Lock Period</label>
+          <select
+            id="market-selected"
+            className="cof-field"
+            value={selectedStructuredPool.id}
+            onChange={(event) => {
+              setSelectedStructuredPool(
+                structuredPools.find(
+                  (pool) =>
+                    pool.id === event.target.value
+                ) || structuredPools[0]
+              );
 
-              <select
-                value={
-                  eAssetLockPeriod
-                }
-                onChange={(event) =>
-                  setEAssetLockPeriod(
-                    event.target.value
-                  )
-                }
-                className="config-input"
-              >
-                <option>7 Days</option>
-                <option>30 Days</option>
-                <option>90 Days</option>
-                <option>180 Days</option>
-              </select>
-            </div>
-
-            <div className="config-card">
-              <label>You Receive</label>
-
-              <input
-                type="text"
-                value={
-                  eAssetDepositAmount
-                    ? `${eAssetDepositAmount} ${selectedEAsset.symbol}`
-                    : `0.0 ${selectedEAsset.symbol}`
-                }
-                readOnly
-                className="config-input"
-              />
-            </div>
-          </div>
-
-          <div
-            className="bond-info-grid"
-            style={{
-              marginTop: "14px",
-              marginBottom: "14px",
+              setStructuredActionMessage("");
             }}
           >
-            <div className="bond-info-stat">
-              <span>Mint Asset</span>
+            {structuredPools.map((pool) => (
+              <option
+                key={pool.id}
+                value={pool.id}
+              >
+                {pool.name}
+              </option>
+            ))}
+          </select>
 
-              <strong>
-                {selectedEAsset.symbol}
-              </strong>
-            </div>
+          <label
+            className="cof-field-label"
+            htmlFor="market-amount"
+          >
+            Deposit amount (
+            {selectedStructuredPool.collateral})
+          </label>
 
-            <div className="bond-info-stat">
-              <span>Collateral</span>
+          <input
+            id="market-amount"
+            className="cof-field"
+            type="number"
+            min="0"
+            step="any"
+            value={structuredDepositAmount}
+            onChange={(event) =>
+              setStructuredDepositAmount(
+                event.target.value
+              )
+            }
+          />
 
-              <strong>
-                {eAssetSourceToken}
-              </strong>
-            </div>
+          <div className="cof-mini-summary">
+            <InfoRow
+              label="Collateral"
+              value={selectedStructuredPool.collateral}
+            />
 
-            <div className="bond-info-stat">
-              <span>Destination</span>
+            <InfoRow
+              label="Network"
+              value={selectedNetwork.name}
+            />
 
-              <strong>
-                {selectedNetwork.name}
-              </strong>
-            </div>
-
-            <div className="bond-info-stat">
-              <span>Privacy</span>
-
-              <strong>
-                {
-                  selectedNetwork.privacyProvider
-                }
-              </strong>
-            </div>
+            <InfoRow
+              label="Execution"
+              value="Demo only"
+              accent
+            />
           </div>
 
           <button
-            className="primary-action"
+            type="button"
+            className="cof-primary-btn"
+            onClick={() => {
+              const amount = Number(
+                structuredDepositAmount
+              );
+
+              setStructuredActionMessage(
+                Number.isFinite(amount) &&
+                  amount > 0
+                  ? `Demo: configured ${amount} ${selectedStructuredPool.collateral} for ${selectedStructuredPool.name}. No on-chain deposit was sent.`
+                  : "Enter a valid deposit amount."
+              );
+            }}
+          >
+            Preview Market Entry
+          </button>
+
+          {structuredActionMessage && (
+            <p
+              className="cof-success"
+              role="status"
+            >
+              {structuredActionMessage}
+            </p>
+          )}
+
+          <div className="cof-entry-divider" />
+
+          <h4 className="cof-accent">
+            🔒 CONFIDENTIAL EXECUTION
+          </h4>
+
+          <p className="cof-muted">
+            Coffhee is an automated market maker.
+            There is no order book; private strategy
+            information is not published by this UI.
+          </p>
+        </aside>
+
+        {/* BOTTOM: MARKET BENEFITS */}
+
+        <PanelBottom
+          title="Why Trade Confidentially?"
+          cards={[
+            {
+              eyebrow: "STRATEGY PRIVACY",
+              title: "Keep execution private",
+              description:
+                "Protect strategy settings and sensitive allocation details from casual public monitoring.",
+            },
+            {
+              eyebrow: "AMM LIQUIDITY",
+              title: "Trade through pools",
+              description:
+                "Coffhee uses AMM pools and a Uniswap v4 hook rather than a visible order book.",
+            },
+            {
+              eyebrow: "AUTOMATED MANAGEMENT",
+              title: "Private rebalancing",
+              description:
+                "Rebalancing conditions can be encrypted while execution and settlement still follow protocol rules.",
+            },
+          ]}
+        />
+      </div>
+    </div>
+  );
+
+  /* =====================================================
+     eASSETS SCREEN: ENCRYPTED ASSET TABLE
+  ===================================================== */
+
+  const renderEAssets = () => (
+    <div className="hl-terminal-workspace cof-terminal cof-data-terminal">
+      {renderMarketHeader(
+        `${selectedEAsset.symbol} / ${selectedEAsset.sourceSymbol}`,
+        "Coffhee-only encrypted asset route",
+        "● ENCRYPTED ASSET DIRECTORY · DEMO ROUTES"
+      )}
+
+      <div className="cof-terminal-grid">
+        {/* LEFT: ENCRYPTED ASSETS TABLE */}
+
+        <section
+          className="cof-chart-panel cof-table-panel"
+          aria-label="Encrypted asset directory"
+        >
+          <div className="cof-table-heading">
+            <div>
+              <h3>Top Encrypted Assets</h3>
+
+              <p>
+                Supported eAsset route definitions ·
+                demo catalog
+              </p>
+            </div>
+
+            <span className="cof-token-badge">
+              {visibleAssets.length} ASSETS
+            </span>
+          </div>
+
+          <div className="cof-table-toolbar">
+            <input
+              aria-label="Search encrypted assets"
+              placeholder="Search eBTC, eTSLA, source token..."
+              value={assetQuery}
+              onChange={(event) =>
+                setAssetQuery(
+                  event.target.value
+                )
+              }
+            />
+
+            <div className="cof-filter-row">
+              {[
+                "All",
+                "Crypto",
+                "Stocks",
+                "Stablecoin",
+              ].map((filter) => (
+                <button
+                  type="button"
+                  key={filter}
+                  className={
+                    assetFilter === filter
+                      ? "selected"
+                      : ""
+                  }
+                  onClick={() =>
+                    setAssetFilter(filter)
+                  }
+                >
+                  {filter}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="cof-table-scroll">
+            <table className="cof-dense-table">
+              <thead>
+                <tr>
+                  <th>Encrypted Asset</th>
+                  <th>Category</th>
+                  <th>Underlying</th>
+                  <th>Source</th>
+                  <th>Destination</th>
+                  <th>Privacy</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {visibleAssets.map((asset) => (
+                  <tr
+                    key={asset.symbol}
+                    className={
+                      selectedEAsset.symbol ===
+                      asset.symbol
+                        ? "selected"
+                        : ""
+                    }
+                    onClick={() =>
+                      handleSelectEAsset(asset)
+                    }
+                  >
+                    <td>
+                      <button
+                        className="cof-row-selector"
+                        type="button"
+                        onClick={() =>
+                          handleSelectEAsset(
+                            asset
+                          )
+                        }
+                      >
+                        <strong>
+                          {asset.symbol}
+                        </strong>
+
+                        <small>
+                          {asset.name}
+                        </small>
+                      </button>
+                    </td>
+
+                    <td>
+                      {asset.category}
+                    </td>
+
+                    <td>
+                      {asset.sourceSymbol}
+                    </td>
+
+                    <td>
+                      {asset.sourceChain}
+                    </td>
+
+                    <td>
+                      {asset.destinationChain}
+                    </td>
+
+                    <td>
+                      <span className="cof-private-tag">
+                        CoFHE
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {visibleAssets.length === 0 && (
+              <p className="cof-empty">
+                No matching encrypted assets.
+              </p>
+            )}
+          </div>
+
+          <p className="cof-table-footnote">
+            Route definitions are illustrative.
+            Verify collateral contracts,
+            cross-chain support, and actual
+            mint availability before using real funds.
+          </p>
+        </section>
+
+        {/* MIDDLE: SELECTED ASSET INFORMATION */}
+
+        <InfoPanel
+          eyebrow="Selected eAsset"
+          title={selectedEAsset.symbol}
+          subtitle={selectedEAsset.name}
+        >
+          <InfoRow
+            label="Category"
+            value={selectedEAsset.category}
+          />
+
+          <InfoRow
+            label="Underlying"
+            value={selectedEAsset.sourceSymbol}
+          />
+
+          <InfoRow
+            label="Source"
+            value={selectedEAsset.sourceChain}
+          />
+
+          <InfoRow
+            label="Destination"
+            value={selectedEAsset.destinationChain}
+          />
+
+          <InfoRow
+            label="Privacy"
+            value={selectedNetwork.privacyProvider}
+            accent
+          />
+
+          <InfoRow
+            label="Use"
+            value="Inside Coffhee only"
+          />
+
+          <div className="cof-route-caption">
+            Route key: {selectedEAsset.route}
+          </div>
+
+          <div className="cof-route-caption">
+            Redemption model: burn eAsset →
+            release underlying asset or enforceable
+            rights (subject to settlement support).
+          </div>
+        </InfoPanel>
+
+        {/* RIGHT: LOCK AND MINT */}
+
+        <aside className="cof-order-panel cof-entry-panel">
+          <h3>Lock & Mint eAsset</h3>
+
+          <p className="cof-muted">
+            Select an encrypted representation
+            and prepare a collateral-backed
+            mint request.
+          </p>
+
+          <label
+            className="cof-field-label"
+            htmlFor="asset-select"
+          >
+            Encrypted Asset
+          </label>
+
+          <select
+            id="asset-select"
+            className="cof-field"
+            value={selectedEAsset.symbol}
+            onChange={(event) =>
+              handleSelectEAsset(
+                eAssetRoutes.find(
+                  (asset) =>
+                    asset.symbol ===
+                    event.target.value
+                ) || eAssetRoutes[0]
+              )
+            }
+          >
+            {eAssetRoutes.map((asset) => (
+              <option
+                key={asset.symbol}
+                value={asset.symbol}
+              >
+                {asset.symbol} · {asset.name}
+              </option>
+            ))}
+          </select>
+
+          <label
+            className="cof-field-label"
+            htmlFor="asset-collateral"
+          >
+            Collateral
+          </label>
+
+          <select
+            id="asset-collateral"
+            className="cof-field"
+            value={eAssetSourceToken}
+            onChange={(event) =>
+              setEAssetSourceToken(
+                event.target.value
+              )
+            }
+          >
+            {selectedEAsset.acceptedCollateral.map(
+              (token) => (
+                <option key={token}>
+                  {token}
+                </option>
+              )
+            )}
+          </select>
+
+          <label
+            className="cof-field-label"
+            htmlFor="asset-amount"
+          >
+            Amount
+          </label>
+
+          <input
+            id="asset-amount"
+            className="cof-field"
+            type="number"
+            min="0"
+            step="any"
+            placeholder="0.00"
+            value={eAssetDepositAmount}
+            onChange={(event) =>
+              setEAssetDepositAmount(
+                event.target.value
+              )
+            }
+          />
+
+          <label
+            className="cof-field-label"
+            htmlFor="asset-lock"
+          >
+            Lock Period
+          </label>
+
+          <select
+            id="asset-lock"
+            className="cof-field"
+            value={eAssetLockPeriod}
+            onChange={(event) =>
+              setEAssetLockPeriod(
+                event.target.value
+              )
+            }
+          >
+            {[
+              "7 Days",
+              "30 Days",
+              "90 Days",
+              "180 Days",
+            ].map((value) => (
+              <option key={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+
+          <div className="cof-mini-summary">
+            <InfoRow
+              label="Requested eAsset"
+              value={selectedEAsset.symbol}
+            />
+
+            <InfoRow
+              label="Collateral"
+              value={eAssetSourceToken}
+            />
+
+            <InfoRow
+              label="Destination"
+              value={selectedNetwork.shortName}
+            />
+
+            <InfoRow
+              label="Displayed receive amount"
+              value={
+                eAssetDepositAmount
+                  ? `${eAssetDepositAmount} ${selectedEAsset.symbol} (estimate only)`
+                  : "—"
+              }
+              accent
+            />
+          </div>
+
+          <button
+            type="button"
+            className="cof-primary-btn"
             onClick={handleMintEAsset}
-            disabled={hookLoading}
+            disabled={
+              hookLoading ||
+              !(Number(eAssetDepositAmount) > 0)
+            }
           >
             {hookLoading
               ? "Submitting..."
-              : `Lock & Mint ${selectedEAsset.symbol}`}
+              : `Request Mint ${selectedEAsset.symbol}`}
           </button>
 
           {eAssetMintMessage && (
-            <p className="swap-helper-text success">
+            <p
+              className="cof-success"
+              role="status"
+            >
               {eAssetMintMessage}
             </p>
           )}
 
           {hookError && (
             <p
-              className="swap-helper-text"
-              style={{
-                color: "#ef4444",
-              }}
+              className="cof-error"
+              role="alert"
             >
               {hookError}
             </p>
           )}
-        </div>
+
+          <p className="cof-muted">
+            Mint requests require a compatible
+            configured backend. This UI does not
+            guarantee issuance or a 1:1 exchange rate.
+          </p>
+        </aside>
+
+        {/* BOTTOM: HOW eASSETS WORK */}
+
+        <PanelBottom
+          title="How Coffhee eAssets Work"
+          cards={[
+            {
+              eyebrow: "01 · CREATE",
+              title: "Lock the underlying",
+              description:
+                "Supported collateral or enforceable position rights back the encrypted representation.",
+            },
+            {
+              eyebrow: "02 · USE",
+              title: "Trade privately",
+              description:
+                "eAssets are restricted to Coffhee's encrypted pools and internal settlement flows.",
+            },
+            {
+              eyebrow: "03 · REDEEM",
+              title: "Burn to release",
+              description:
+                "Burn the encrypted representation to claim the locked underlying or corresponding enforceable rights.",
+            },
+          ]}
+        />
       </div>
     </div>
   );
 
+  /* =====================================================
+     MAIN LAYOUT
+  ===================================================== */
+
   return (
-    <div className="app-shell">
+    <div className="app-shell cof-trading-view">
       <div className="matrix-bg" />
 
       <header className="topbar">
-        <div
-          className="brand"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-          }}
-        >
-          <CoffheeLogoSvg className="logo-icon" />
+        <div className="brand">
+          <CoffheeLogoSvg
+            className="logo-icon"
+          />
 
           <div>
             <h1>COFFHEE</h1>
 
             <p>
-              Encrypted Automated
-              Market Maker
+              Encrypted Automated Market Maker
             </p>
           </div>
         </div>
 
-        <nav className="nav-tabs">
-          {tabs.map((tab) => (
+        <nav
+          className="nav-tabs"
+          aria-label="Coffhee main sections"
+        >
+          {TABS.map((tab) => (
             <button
               key={tab}
+              type="button"
               className={`nav-tab ${
                 activeTab === tab
                   ? "active"
@@ -2667,32 +2436,11 @@ function App() {
           ))}
         </nav>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-          }}
-        >
+        <div className="cof-nav-actions">
           <select
-            value={selectedNetworkKey}
-            onChange={
-              handleNetworkChange
-            }
             aria-label="Select Coffhee network"
-            style={{
-              height: "38px",
-              padding: "0 10px",
-              background: "#0b0b0b",
-              border:
-                "1px solid #2a2a2a",
-              borderRadius: "4px",
-              color: "#a3e635",
-              fontSize: "12px",
-              fontWeight: "700",
-              outline: "none",
-              cursor: "pointer",
-            }}
+            value={selectedNetworkKey}
+            onChange={handleNetworkChange}
           >
             <option value="arbitrumSepolia">
               Arbitrum Sepolia
@@ -2704,48 +2452,41 @@ function App() {
           </select>
 
           <button
+            type="button"
             className="connect-btn"
-            onClick={
-              handleConnectWallet
-            }
+            onClick={handleConnectWallet}
           >
             {wallet?.address
               ? `${wallet.address.slice(
                   0,
                   6
-                )}...${wallet.address.slice(
-                  -4
-                )}`
+                )}...${wallet.address.slice(-4)}`
               : "Connect Wallet"}
           </button>
         </div>
       </header>
 
-      <main className="main-content">
-        <section className="hero-panel single-column">
+      <main className="main-content cof-terminal-main">
+        <section className="hero-panel single-column cof-trade-page">
           <div className="hero-copy compact-hero">
             <span className="status-pill">
-              Demo ·{" "}
-              {selectedNetwork.shortName}
+              Demo · {selectedNetwork.shortName}
             </span>
 
-            <h2>{pageTitle}</h2>
-
-            <p>{pageDesc}</p>
+            <h2>{currentTitle}</h2>
+            <p>{currentDescription}</p>
           </div>
 
           {activeTab === "Trade" &&
-            renderSchrodingerHookSection()}
+            renderTrade()}
 
           {activeTab === "Markets" &&
-            renderLendSection()}
+            renderMarkets()}
 
           {activeTab === "eAssets" &&
-            renderEusdSection()}
+            renderEAssets()}
         </section>
       </main>
     </div>
   );
 }
-
-export default App;
